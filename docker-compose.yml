@@ -1,0 +1,44 @@
+version: '3.8'
+
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-reminder_root_pass}
+      MYSQL_DATABASE: ${DB_NAME:-reminder_bot}
+      MYSQL_USER: ${DB_USER:-reminder_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-reminder_pass}
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  bot:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-3}
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-reminder_user}
+      DB_PASSWORD: ${DB_PASSWORD:-reminder_pass}
+      DB_NAME: ${DB_NAME:-reminder_bot}
+      TZ_DEFAULT: ${TZ_DEFAULT:-Europe/Moscow}
+      REMINDER_CHECK_INTERVAL_MS: ${REMINDER_CHECK_INTERVAL_MS:-15000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+volumes:
+  mysql_data:
