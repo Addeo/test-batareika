@@ -1,0 +1,26 @@
+{
+  "name": "telegram-reminder-bot",
+  "version": "1.0.0",
+  "description": "Telegram bot for creating reminders with LLM-based task extraction",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "migrate": "node src/migrations/run.js"
+  },
+  "keywords": [
+    "telegram",
+    "bot",
+    "reminders",
+    "llm"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "dayjs": "^1.11.20",
+    "dotenv": "^17.3.1",
+    "mysql2": "^3.20.0",
+    "node-telegram-bot-api": "^0.67.0",
+    "openai": "^6.32.0",
+    "winston": "^3.19.0"
+  }
+}
