@@ -4,6 +4,7 @@ const logger = require('./utils/logger');
 const { getPool, closePool } = require('./db');
 const { registerCommandHandlers } = require('./handlers/command.handler');
 const { registerMessageHandler } = require('./handlers/message.handler');
+const { registerAlertBotHandlers } = require('./handlers/alert-bot.handler');
 const { startReminderLoop, stopReminderLoop } = require('./services/reminder.service');
 
 async function runMigrations() {
@@ -43,6 +44,18 @@ async function main() {
     registerMessageHandler(bot);
     logger.info('Bot handlers registered');
 
+    let alertBot = null;
+    if (config.telegramAlerts.token) {
+      alertBot = new TelegramBot(config.telegramAlerts.token, { polling: true });
+      alertBot.on('polling_error', (error) => {
+        logger.error('Telegram alert bot polling error', { error: error.message });
+      });
+      registerAlertBotHandlers(alertBot);
+      logger.info('Alert bot handlers registered');
+    } else {
+      logger.info('Alert bot disabled (TELEGRAM_ALERT_BOT_TOKEN not set)');
+    }
+
     startReminderLoop(bot);
     logger.info('Reminder bot is running');
 
@@ -50,6 +63,9 @@ async function main() {
       logger.info(`Received ${signal}, shutting down gracefully...`);
       stopReminderLoop();
       bot.stopPolling();
+      if (alertBot) {
+        alertBot.stopPolling();
+      }
       await closePool();
       process.exit(0);
     };

@@ -10,6 +10,7 @@ A Telegram bot that creates reminders from natural language using LLM-based text
 - **Task management**: Create, view, edit, and delete reminders
 - **Restart-safe**: All tasks persist in MySQL; reminders resume after restart
 - **Idempotent**: Duplicate messages are ignored
+- **Operational alerts**: Optional second Telegram bot sends `warn`/`error` logs; users subscribe via that bot (`/start`, `/subscribe`)
 
 ## Architecture
 
@@ -20,15 +21,17 @@ src/
 ├── db.js                    # MySQL connection pool
 ├── models/
 │   ├── task.js              # Task data access (CRUD)
-│   └── conversation.js      # Conversation state persistence
+│   ├── conversation.js      # Conversation state persistence
+│   └── alert-subscriber.js  # Users subscribed to system log alerts
 ├── services/
 │   ├── llm.service.js       # LLM API integration (OpenAI-compatible)
 │   ├── task.service.js      # Task business logic
 │   ├── conversation.service.js  # State management
 │   └── reminder.service.js  # Reminder scheduler
 ├── handlers/
-│   ├── command.handler.js   # Bot command handlers (/new, /tasks, etc.)
-│   └── message.handler.js   # Free text + conversation flow
+│   ├── command.handler.js   # Main bot commands (/new, /tasks, etc.)
+│   ├── message.handler.js   # Free text + conversation flow
+│   └── alert-bot.handler.js # Second bot: subscribe/unsubscribe to log alerts
 ├── utils/
 │   ├── logger.js            # Winston logger
 │   └── date.utils.js        # Date/time utilities (dayjs)
@@ -75,6 +78,28 @@ Fields are set to `null` if not determinable from the text. The application vali
 | `/cancel` | Cancel current action |
 | `/help` | Show help |
 
+### Alert bot (second bot) — log notifications
+
+If `TELEGRAM_ALERT_BOT_TOKEN` is set, the app starts a **second** Telegram bot (long polling) only for subscriptions and for **sending** `warn`/`error` alerts.
+
+| Command | Description |
+|---------|-------------|
+| `/start` | Subscribe to alerts (saves `telegram_user_id` in `alert_subscribers`) |
+| `/subscribe` | Subscribe again |
+| `/unsubscribe` | Unsubscribe |
+| `/help` | Short help |
+
+Use these commands **in a private chat** with the alert bot (not in a group).
+
+### Subscribing to log alerts (broadcast)
+
+1. Create a **second** bot in [@BotFather](https://t.me/BotFather) for alerts only. Set `TELEGRAM_ALERT_BOT_TOKEN` to its token (must differ from the main bot token).
+2. In `.env`, set `TELEGRAM_ALERT_BROADCAST_ALL_USERS=true` to message everyone in `alert_subscribers`.
+3. Optionally set `TELEGRAM_ALERT_CHAT_ID` to also send every alert to one extra chat (e.g. admin DM or group).
+4. Each user who wants alerts must open the **alert** bot and send `/start` or `/subscribe` so they are stored in `alert_subscribers` and Telegram allows that bot to DM them.
+
+If the user never talks to the alert bot, the API may reject DMs (`403` / “bot can’t initiate conversation”).
+
 ## Data Model
 
 ### Task
@@ -99,6 +124,76 @@ Fields are set to `null` if not determinable from the text. The application vali
 | `state` | VARCHAR(50) | Current conversation state |
 | `payload` | JSON | State-specific data |
 | `updated_at` | DATETIME | Last update timestamp |
+
+### AlertSubscriber
+
+Used when `TELEGRAM_ALERT_BROADCAST_ALL_USERS=true`. Rows are created/removed by the **alert** bot (`/start`, `/subscribe`, `/unsubscribe`).
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `telegram_user_id` | BIGINT (PK) | Telegram user ID |
+| `created_at` | DATETIME | First subscription time |
+| `updated_at` | DATETIME | Last resubscribe time |
+
+## Logging and alerting (end-to-end)
+
+This section describes how logs flow from application code to the console and optionally to Telegram.
+
+### 1. Logger creation
+
+- Module: `src/utils/logger.js`
+- Library: **Winston**
+- **Level**: `LOG_LEVEL` (default `info`). Messages below this level are ignored by Winston entirely (they never reach the console or Telegram).
+
+### 2. Default metadata and format
+
+- Every log line includes default meta: `{ service: 'reminder-bot' }`.
+- **Console transport** uses a human-readable format: timestamp (in `TZ_DEFAULT` / `Europe/Moscow` locale), level, message, and JSON for extra fields.
+- In Docker, these lines are what you see in `docker compose logs -f bot`.
+
+### 3. Where logs are emitted
+
+Throughout the app, code calls `logger.info`, `logger.warn`, `logger.error`, etc., for example:
+
+- Incoming Telegram messages (truncated text)
+- LLM request attempts and failures
+- Task CRUD and reminder sends
+- Database and startup lifecycle (`Configuration validated`, `Reminder bot is running`, …)
+
+### 4. Telegram alert hook (warn / error only)
+
+After the Winston logger is created, `logger.warn` and `logger.error` are **wrapped**:
+
+1. The original Winston method runs first → message always appears in the console (if level allows).
+2. Then `sendTelegramAlert(level, message, meta)` runs **asynchronously** for `warn` and `error` only.
+
+### 5. When Telegram alerts are sent
+
+Alerts are sent only if **all** of the following hold:
+
+- `TELEGRAM_ALERT_BOT_TOKEN` is set (the **alert** bot, not the main bot). The same token is used for outgoing `sendMessage` calls and, when set, for a **second** long-polling bot instance that handles `/start`, `/subscribe`, and `/unsubscribe` (`alert-bot.handler.js`).
+- Either `TELEGRAM_ALERT_CHAT_ID` is set **or** `TELEGRAM_ALERT_BROADCAST_ALL_USERS=true`.
+- The log level is at least as severe as `TELEGRAM_ALERT_LEVEL` (default `warn`: both `warn` and `error` are sent; if set to `error`, only `error` is sent).
+
+### 6. Recipients
+
+- **Single chat**: if `TELEGRAM_ALERT_BROADCAST_ALL_USERS` is false, only `TELEGRAM_ALERT_CHAT_ID` receives messages.
+- **Broadcast**: if `TELEGRAM_ALERT_BROADCAST_ALL_USERS=true`, recipients are loaded from MySQL table `alert_subscribers` (up to `TELEGRAM_ALERT_MAX_RECIPIENTS`, newest `updated_at` first). If `TELEGRAM_ALERT_CHAT_ID` is also set, it is included in addition to subscribers.
+
+### 7. HTTP call and payload
+
+- The alert bot calls `https://api.telegram.org/bot<token>/sendMessage` with JSON body: `chat_id`, `text`, `disable_notification` (`false` for `error`, `true` for `warn`).
+- `text` includes level, message, and serialized `meta` (JSON). Long text is truncated (Telegram limit).
+- Failures are logged at **debug** level on the main logger (to avoid alert loops).
+
+### 8. Concurrency guard
+
+A boolean `isSendingAlert` ensures that alert sending does not re-enter while a previous batch is still in progress (reduces risk of overlapping broadcasts).
+
+### 9. Viewing logs
+
+- **Local / Docker**: `docker compose logs -f bot` or stdout of `npm start`.
+- **Telegram**: only for wrapped `warn`/`error` when alert env is configured and recipients are valid.
 
 ## Quick Start
 
@@ -172,6 +267,11 @@ Fields are set to `null` if not determinable from the text. The application vali
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `TELEGRAM_BOT_TOKEN` | Yes | — | Telegram Bot API token |
+| `TELEGRAM_ALERT_BOT_TOKEN` | No | (empty) | Separate bot token for warning/error alerts |
+| `TELEGRAM_ALERT_CHAT_ID` | No | (empty) | Telegram chat ID where alerts are sent |
+| `TELEGRAM_ALERT_LEVEL` | No | `warn` | Minimum level for alerts (`warn` or `error`) |
+| `TELEGRAM_ALERT_BROADCAST_ALL_USERS` | No | `false` | If `true`, send alerts to every `telegram_user_id` in `alert_subscribers` (subscribe via alert bot) |
+| `TELEGRAM_ALERT_MAX_RECIPIENTS` | No | `500` | Max subscribers to message per alert batch |
 | `LLM_API_KEY` | Yes | — | LLM API key |
 | `LLM_MODEL` | No | `gpt-4o-mini` | LLM model name |
 | `LLM_BASE_URL` | No | `https://api.openai.com/v1` | LLM API base URL |
