@@ -39,6 +39,17 @@ services:
       TZ_DEFAULT: ${TZ_DEFAULT:-Europe/Moscow}
       REMINDER_CHECK_INTERVAL_MS: ${REMINDER_CHECK_INTERVAL_MS:-15000}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+    develop:
+      watch:
+        - action: sync+restart
+          path: ./src
+          target: /app/src
+        - action: rebuild
+          path: ./package.json
+        - action: rebuild
+          path: ./package-lock.json
+        - action: rebuild
+          path: ./Dockerfile
 
 volumes:
   mysql_data:

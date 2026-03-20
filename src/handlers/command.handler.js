@@ -42,7 +42,7 @@ function handleHelp(bot) {
       '/delete <id> — Delete a reminder\n' +
       '/cancel — Cancel current action\n' +
       '/help — Show this help message\n\n' +
-      'You can also just send me text and I\\'ll create a reminder from it\\!',
+      "You can also just send me text and I'll create a reminder from it\\!",
       { parse_mode: 'MarkdownV2' }
     );
   };
@@ -145,7 +145,7 @@ function handleEdit(bot) {
       await bot.sendMessage(chatId,
         `✏️ Editing reminder #${taskId}:\n` +
         `*Title:* ${escapeMarkdown(task.title)}\n\n` +
-        'Send me the updated information\\. I\\'ll process it through LLM\\.\n' +
+        "Send me the updated information\\. I'll process it through LLM\\.\n" +
         'Use /cancel to abort editing\\.',
         { parse_mode: 'MarkdownV2' }
       );

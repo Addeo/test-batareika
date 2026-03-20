@@ -80,7 +80,7 @@ async function handleFreeText(bot, chatId, userId, text) {
       `*Title:* ${escapeMarkdown(extracted.title)}\n` +
       `*Description:* ${escapeMarkdown(extracted.description)}\n` +
       `*Deadline:* ${deadline}\n\n` +
-      'I\\'ll remind you 1 minute before the deadline\\!',
+      "I'll remind you 1 minute before the deadline\\!",
       { parse_mode: 'MarkdownV2' }
     );
   } else {
@@ -109,7 +109,7 @@ async function handleCreating(bot, chatId, userId, text) {
       `*Title:* ${escapeMarkdown(extracted.title)}\n` +
       `*Description:* ${escapeMarkdown(extracted.description)}\n` +
       `*Deadline:* ${deadline}\n\n` +
-      'I\\'ll remind you 1 minute before the deadline\\!',
+      "I'll remind you 1 minute before the deadline\\!",
       { parse_mode: 'MarkdownV2' }
     );
   } else {
@@ -141,7 +141,7 @@ async function handleAwaitingFields(bot, chatId, userId, text, payload) {
       `*Title:* ${escapeMarkdown(merged.title)}\n` +
       `*Description:* ${escapeMarkdown(merged.description)}\n` +
       `*Deadline:* ${deadline}\n\n` +
-      'I\\'ll remind you 1 minute before the deadline\\!',
+      "I'll remind you 1 minute before the deadline\\!",
       { parse_mode: 'MarkdownV2' }
     );
   } else {

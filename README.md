@@ -152,19 +152,19 @@ Fields are set to `null` if not determinable from the text. The application vali
 
 3. Start with Docker Compose:
    ```bash
-   docker-compose up -d
+   docker compose up -d
    ```
 
    This starts both the MySQL database and the bot. The bot waits for MySQL to be healthy before starting.
 
 4. View logs:
    ```bash
-   docker-compose logs -f bot
+   docker compose logs -f bot
    ```
 
 5. Stop:
    ```bash
-   docker-compose down
+   docker compose down
    ```
 
 ## Environment Variables
@@ -207,8 +207,8 @@ For automated deployment on a local VM, a GitHub Actions workflow or a simple Gi
    git --work-tree=$TARGET --git-dir=$GIT_DIR checkout -f main
    cd $TARGET
    npm ci --omit=dev
-   docker-compose down
-   docker-compose up -d --build
+   docker compose down
+   docker compose up -d --build
    ```
 
 3. Make it executable:
