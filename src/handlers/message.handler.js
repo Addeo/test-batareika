@@ -6,6 +6,7 @@ const conversationService = require('../services/conversation.service');
 const { formatDeadline, deadlineToUtc, dayjs } = require('../utils/date.utils');
 const { config } = require('../config');
 const logger = require('../utils/logger');
+const { escapeMarkdownV2 } = require('../utils/telegram-markdown-v2');
 
 const processedMessages = new Set();
 const MAX_PROCESSED_CACHE = 10000;
@@ -75,12 +76,12 @@ async function handleFreeText(bot, chatId, userId, text) {
 
     const deadline = formatDeadline(deadlineToUtc(extracted.date, extracted.time));
     await bot.sendMessage(chatId,
-      `✅ Reminder created!\n\n` +
-      `📌 *#${taskId}*\n` +
-      `*Title:* ${escapeMarkdown(extracted.title)}\n` +
-      `*Description:* ${escapeMarkdown(extracted.description)}\n` +
-      `*Deadline:* ${deadline}\n\n` +
-      "I'll remind you 1 minute before the deadline\\!",
+      `${escapeMarkdownV2('✅ Reminder created!')}\n\n` +
+      `📌 *\\#${taskId}*\n` +
+      `*Title:* ${escapeMarkdownV2(extracted.title)}\n` +
+      `*Description:* ${escapeMarkdownV2(extracted.description)}\n` +
+      `*Deadline:* ${escapeMarkdownV2(deadline)}\n\n` +
+      escapeMarkdownV2("I'll remind you 1 minute before the deadline!"),
       { parse_mode: 'MarkdownV2' }
     );
   } else {
@@ -104,12 +105,12 @@ async function handleCreating(bot, chatId, userId, text) {
 
     const deadline = formatDeadline(deadlineToUtc(extracted.date, extracted.time));
     await bot.sendMessage(chatId,
-      `✅ Reminder created!\n\n` +
-      `📌 *#${taskId}*\n` +
-      `*Title:* ${escapeMarkdown(extracted.title)}\n` +
-      `*Description:* ${escapeMarkdown(extracted.description)}\n` +
-      `*Deadline:* ${deadline}\n\n` +
-      "I'll remind you 1 minute before the deadline\\!",
+      `${escapeMarkdownV2('✅ Reminder created!')}\n\n` +
+      `📌 *\\#${taskId}*\n` +
+      `*Title:* ${escapeMarkdownV2(extracted.title)}\n` +
+      `*Description:* ${escapeMarkdownV2(extracted.description)}\n` +
+      `*Deadline:* ${escapeMarkdownV2(deadline)}\n\n` +
+      escapeMarkdownV2("I'll remind you 1 minute before the deadline!"),
       { parse_mode: 'MarkdownV2' }
     );
   } else {
@@ -136,12 +137,12 @@ async function handleAwaitingFields(bot, chatId, userId, text, payload) {
 
     const deadline = formatDeadline(deadlineToUtc(merged.date, merged.time));
     await bot.sendMessage(chatId,
-      `✅ Reminder created!\n\n` +
-      `📌 *#${taskId}*\n` +
-      `*Title:* ${escapeMarkdown(merged.title)}\n` +
-      `*Description:* ${escapeMarkdown(merged.description)}\n` +
-      `*Deadline:* ${deadline}\n\n` +
-      "I'll remind you 1 minute before the deadline\\!",
+      `${escapeMarkdownV2('✅ Reminder created!')}\n\n` +
+      `📌 *\\#${taskId}*\n` +
+      `*Title:* ${escapeMarkdownV2(merged.title)}\n` +
+      `*Description:* ${escapeMarkdownV2(merged.description)}\n` +
+      `*Deadline:* ${escapeMarkdownV2(deadline)}\n\n` +
+      escapeMarkdownV2("I'll remind you 1 minute before the deadline!"),
       { parse_mode: 'MarkdownV2' }
     );
   } else {
@@ -172,10 +173,10 @@ async function handleEditing(bot, chatId, userId, text, payload) {
 
     const deadline = formatDeadline(deadlineToUtc(extracted.date, extracted.time));
     await bot.sendMessage(chatId,
-      `✅ Reminder #${taskId} updated!\n\n` +
-      `*Title:* ${escapeMarkdown(extracted.title)}\n` +
-      `*Description:* ${escapeMarkdown(extracted.description)}\n` +
-      `*Deadline:* ${deadline}`,
+      `${escapeMarkdownV2(`✅ Reminder #${taskId} updated!`)}\n\n` +
+      `*Title:* ${escapeMarkdownV2(extracted.title)}\n` +
+      `*Description:* ${escapeMarkdownV2(extracted.description)}\n` +
+      `*Deadline:* ${escapeMarkdownV2(deadline)}`,
       { parse_mode: 'MarkdownV2' }
     );
   } else {
@@ -195,10 +196,10 @@ async function handleEditing(bot, chatId, userId, text, payload) {
 
       const deadline = formatDeadline(deadlineToUtc(merged.date, merged.time));
       await bot.sendMessage(chatId,
-        `✅ Reminder #${taskId} updated!\n\n` +
-        `*Title:* ${escapeMarkdown(merged.title)}\n` +
-        `*Description:* ${escapeMarkdown(merged.description)}\n` +
-        `*Deadline:* ${deadline}`,
+        `${escapeMarkdownV2(`✅ Reminder #${taskId} updated!`)}\n\n` +
+        `*Title:* ${escapeMarkdownV2(merged.title)}\n` +
+        `*Description:* ${escapeMarkdownV2(merged.description)}\n` +
+        `*Deadline:* ${escapeMarkdownV2(deadline)}`,
         { parse_mode: 'MarkdownV2' }
       );
     } else {
@@ -224,10 +225,10 @@ async function handleEditingAwaiting(bot, chatId, userId, text, payload) {
 
     const deadline = formatDeadline(deadlineToUtc(merged.date, merged.time));
     await bot.sendMessage(chatId,
-      `✅ Reminder #${taskId} updated!\n\n` +
-      `*Title:* ${escapeMarkdown(merged.title)}\n` +
-      `*Description:* ${escapeMarkdown(merged.description)}\n` +
-      `*Deadline:* ${deadline}`,
+      `${escapeMarkdownV2(`✅ Reminder #${taskId} updated!`)}\n\n` +
+      `*Title:* ${escapeMarkdownV2(merged.title)}\n` +
+      `*Description:* ${escapeMarkdownV2(merged.description)}\n` +
+      `*Deadline:* ${escapeMarkdownV2(deadline)}`,
       { parse_mode: 'MarkdownV2' }
     );
   } else {
@@ -255,11 +256,6 @@ function formatDateFromDb(deadlineAt) {
 
 function formatTimeFromDb(deadlineAt) {
   return dayjs(deadlineAt).tz(config.timezone).format('HH:mm');
-}
-
-function escapeMarkdown(text) {
-  if (!text) return '';
-  return text.replace(/[_*[\]()~`>#+\-=|{}.!]/g, '\\$&');
 }
 
 module.exports = { registerMessageHandler };

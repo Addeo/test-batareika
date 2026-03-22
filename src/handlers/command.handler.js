@@ -4,6 +4,7 @@ const conversationService = require('../services/conversation.service');
 const { STATES } = require('../models/conversation');
 const { formatDeadline } = require('../utils/date.utils');
 const logger = require('../utils/logger');
+const { escapeMarkdownV2 } = require('../utils/telegram-markdown-v2');
 
 function registerCommandHandlers(bot) {
   bot.onText(/\/start/, handleStart(bot));
@@ -79,8 +80,8 @@ function handleTasks(bot) {
       let message = '📋 *Your active reminders:*\n\n';
       for (const task of tasks) {
         const deadline = formatDeadline(task.deadline_at);
-        message += `*#${task.id}* — ${escapeMarkdown(task.title)}\n` +
-          `  📅 ${deadline}\n\n`;
+        message += `*\\#${task.id}* — ${escapeMarkdownV2(task.title)}\n` +
+          `  📅 ${escapeMarkdownV2(deadline)}\n\n`;
       }
 
       await bot.sendMessage(chatId, message, { parse_mode: 'MarkdownV2' });
@@ -107,11 +108,11 @@ function handleTaskDetail(bot) {
 
       const deadline = task.deadline_at ? formatDeadline(task.deadline_at) : 'Not set';
       const message =
-        `📌 *Reminder #${task.id}*\n\n` +
-        `*Title:* ${escapeMarkdown(task.title || 'N/A')}\n` +
-        `*Description:* ${escapeMarkdown(task.description || 'N/A')}\n` +
-        `*Deadline:* ${deadline}\n` +
-        `*Status:* ${task.status}\n` +
+        `📌 *${escapeMarkdownV2(`Reminder #${task.id}`)}*\n\n` +
+        `*Title:* ${escapeMarkdownV2(task.title || 'N/A')}\n` +
+        `*Description:* ${escapeMarkdownV2(task.description || 'N/A')}\n` +
+        `*Deadline:* ${escapeMarkdownV2(deadline)}\n` +
+        `*Status:* ${escapeMarkdownV2(task.status)}\n` +
         `*Notified:* ${task.notified ? 'Yes' : 'No'}`;
 
       await bot.sendMessage(chatId, message, { parse_mode: 'MarkdownV2' });
@@ -143,8 +144,8 @@ function handleEdit(bot) {
 
       await conversationService.startEditing(userId, taskId);
       await bot.sendMessage(chatId,
-        `✏️ Editing reminder #${taskId}:\n` +
-        `*Title:* ${escapeMarkdown(task.title)}\n\n` +
+        `✏️ *${escapeMarkdownV2(`Editing reminder #${taskId}:`)}*\n` +
+        `*Title:* ${escapeMarkdownV2(task.title)}\n\n` +
         "Send me the updated information\\. I'll process it through LLM\\.\n" +
         'Use /cancel to abort editing\\.',
         { parse_mode: 'MarkdownV2' }
@@ -200,11 +201,6 @@ function handleCancel(bot) {
     await bot.sendMessage(chatId, '❌ Current action has been cancelled.');
     logger.info('Action cancelled', { userId, previousState: state });
   };
-}
-
-function escapeMarkdown(text) {
-  if (!text) return '';
-  return text.replace(/[_*[\]()~`>#+\-=|{}.!]/g, '\\$&');
 }
 
 module.exports = { registerCommandHandlers };

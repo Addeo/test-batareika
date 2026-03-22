@@ -274,7 +274,7 @@ A boolean `isSendingAlert` ensures that alert sending does not re-enter while a 
 | `TELEGRAM_ALERT_MAX_RECIPIENTS` | No | `500` | Max subscribers to message per alert batch |
 | `LLM_API_KEY` | Yes | — | LLM API key |
 | `LLM_MODEL` | No | `gpt-4o-mini` | LLM model name |
-| `LLM_BASE_URL` | No | `https://api.openai.com/v1` | LLM API base URL |
+| `LLM_BASE_URL` | No | `https://api.openai.com/v1` | OpenAI-compatible API base URL. For [ProxyAPI](https://proxyapi.ru), use `https://api.proxyapi.ru/openai/v1` with a ProxyAPI key. |
 | `LLM_MAX_RETRIES` | No | `3` | Max LLM retry attempts |
 | `DB_HOST` | No | `localhost` | MySQL host |
 | `DB_PORT` | No | `3306` | MySQL port |

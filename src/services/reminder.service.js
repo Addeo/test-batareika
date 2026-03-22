@@ -2,21 +2,17 @@ const taskModel = require('../models/task');
 const { formatDeadline } = require('../utils/date.utils');
 const { config } = require('../config');
 const logger = require('../utils/logger');
+const { escapeMarkdownV2 } = require('../utils/telegram-markdown-v2');
 
 let intervalId = null;
 
 function formatReminderMessage(task) {
   const deadline = formatDeadline(task.deadline_at);
-  return `⏰ *Reminder!*\n\n` +
-    `*Title:* ${escapeMarkdown(task.title)}\n` +
-    `*Deadline:* ${deadline}\n` +
-    `*Description:* ${escapeMarkdown(task.description || 'N/A')}\n\n` +
-    `Task #${task.id}`;
-}
-
-function escapeMarkdown(text) {
-  if (!text) return '';
-  return text.replace(/[_*[\]()~`>#+\-=|{}.!]/g, '\\$&');
+  return `⏰ *Reminder\\!*\n\n` +
+    `*Title:* ${escapeMarkdownV2(task.title)}\n` +
+    `*Deadline:* ${escapeMarkdownV2(deadline)}\n` +
+    `*Description:* ${escapeMarkdownV2(task.description || 'N/A')}\n\n` +
+    escapeMarkdownV2(`Task #${task.id}`);
 }
 
 function startReminderLoop(bot) {
